@@ -6,7 +6,9 @@
 
 A **PokéManager API** é uma aplicação backend desenvolvida com Node.js, TypeScript e Express seguindo os princípios de **Clean Architecture**. Treinadores Pokémon se cadastram, consultam a Pokédex e montam o seu time de até 6 Pokémons.
 
-**Entrega 3 (Atual):** autenticação JWT com refresh token, autorização por papéis (RBAC) e hardening (Helmet, CORS, rate limit). Detalhes em [doc/Entrega-3.md](doc/Entrega-3.md).
+**Entrega 4 (Atual):** Docker, testes automatizados, CI no GitHub Actions e deploy em cloud. Detalhes em [doc/Entrega-4.md](doc/Entrega-4.md); a segurança está em [doc/Entrega-3.md](doc/Entrega-3.md).
+
+[![CI](https://github.com/BelleVimercati/API-PokeManager/actions/workflows/ci.yml/badge.svg)](https://github.com/BelleVimercati/API-PokeManager/actions/workflows/ci.yml)
 
 - A **PokéAPI é a fonte dos dados dos Pokémons**: a API não mantém um catálogo local.
 - O **banco guarda apenas** os treinadores e os Pokémons capturados por eles (o time).
@@ -79,9 +81,9 @@ Veja o passo a passo completo em [SETUP.md](SETUP.md). Resumo:
 
 ```bash
 # Com Docker (sobe API + PostgreSQL + pgAdmin e aplica as migrations)
-cp .env.example .env   # defina um JWT_SECRET próprio
-docker-compose up --build
-docker-compose exec api npm run seed:admin:prod   # primeiro ADMIN
+docker compose up --build
+# Primeiro ADMIN: defina ADMIN_EMAIL e ADMIN_PASSWORD no .env e rode
+docker compose exec api npm run seed:admin:prod
 
 # Ou localmente (com um PostgreSQL rodando)
 npm install
@@ -232,15 +234,20 @@ npm run typecheck  # Checa os tipos de src/ e tests/
 npm test           # Roda os testes (Vitest)
 npm run seed:admin # Cria o primeiro ADMIN
 npm run test:coverage  # Testes + relatório de cobertura (coverage/index.html)
+npm run test:e2e   # E2E com PostgreSQL (exige E2E_DATABASE_URL)
 ```
 
 ---
 
 ## 🧪 Testes
 
-Os testes unitários ficam em `tests/unit/` e cobrem os casos de uso de captura, time, soltar Pokémon e Pokédex. Eles não precisam de banco nem de internet: os use cases recebem os repositórios em memória (`InMemoryPokemonRepository`, `InMemoryTrainerRepository`) e o `InMemoryPokemonGateway` no lugar do Prisma e da PokéAPI. Isso só é possível porque os use cases dependem de interfaces do domínio, não das implementações.
+| Pasta | O que testa | Precisa de banco? |
+|---|---|:-:|
+| `tests/unit/` | Casos de uso com repositórios em memória | Não |
+| `tests/integration/` | Rotas HTTP com Supertest, em memória | Não |
+| `tests/e2e/` | Fluxo principal com PostgreSQL e Prisma | Sim |
 
-Cenários cobertos, entre outros:
+Os use cases dependem de interfaces do domínio, por isso os testes trocam o Prisma e a PokéAPI por versões em memória. Cenários cobertos, entre outros:
 
 - captura com sucesso, treinador inexistente e Pokémon inexistente na PokéAPI;
 - time cheio (sem chamar a PokéAPI à toa);

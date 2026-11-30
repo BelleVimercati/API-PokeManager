@@ -1,0 +1,26 @@
+# Blueprint do Render: a API roda em Docker e o banco fica no Neon
+services:
+  - type: web
+    name: pokemanager-api
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    # Só publica depois que o CI do GitHub passar
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Connection string do Neon: preenchida no painel, nunca no repositório
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: USE_EXTERNAL_API
+        value: "true"
+      # Proxies à frente da API; confira após o deploy (veja doc/Entrega-4.md)
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: AUTH_RATE_LIMIT_MAX
+        value: "20"
