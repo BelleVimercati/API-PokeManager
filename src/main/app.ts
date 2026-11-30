@@ -35,6 +35,12 @@ export function createApp(dependencies: Dependencies): Express {
 
   // A ordem importa: cabeçalhos e limite de requisições antes de ler o corpo
   app.use(securityHeaders(security));
+  // Usada pelo Docker e pela hospedagem para saber se a API está no ar. Fica
+  // fora do rate limit e não consulta o banco, para não mantê-lo acordado
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+  app.get('/', (_req, res) => res.redirect('/api/docs'));
   app.use(
     '/api/v1',
     limiter(security.rateLimitWindowMinutes, security.rateLimitMax),

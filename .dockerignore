@@ -1,9 +1,17 @@
 node_modules
 dist
 generated
+coverage
+tests
+doc
+Wiki
 .env
+.env.*
 npm-debug.log
 Dockerfile
 docker-compose.yml
+render.yaml
 .git
+.github
 .gitignore
+.vscode
