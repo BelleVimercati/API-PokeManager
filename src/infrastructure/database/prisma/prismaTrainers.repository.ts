@@ -1,4 +1,5 @@
 import { Trainer } from '@domain/entities/Trainer';
+import { Role } from '@domain/entities/Role';
 import { IPgTrainerRepository } from '@domain/repositories/IPgTrainerRepository';
 import { ConflictError } from '@domain/errors/conflict-error';
 import {
@@ -26,6 +27,8 @@ export class PrismaTrainerRepository implements IPgTrainerRepository {
           name: trainer.name,
           email: trainer.email,
           specialty: trainer.specialty,
+          passwordHash: trainer.passwordHash,
+          role: trainer.role,
         },
       });
       return this.toEntity(row);
@@ -59,6 +62,10 @@ export class PrismaTrainerRepository implements IPgTrainerRepository {
     }
   }
 
+  async updateRole(id: number, role: Role): Promise<void> {
+    await prisma.trainer.update({ where: { id }, data: { role } });
+  }
+
   async findById(id: number): Promise<Trainer | null> {
     const row = await prisma.trainer.findUnique({ where: { id } });
     return row ? this.toEntity(row) : null;
@@ -80,6 +87,8 @@ export class PrismaTrainerRepository implements IPgTrainerRepository {
       name: row.name,
       email: row.email,
       specialty: row.specialty,
+      passwordHash: row.passwordHash,
+      role: row.role,
     });
   }
 }

@@ -1,9 +1,9 @@
 import { SearchPokedexUseCase } from '@application/use-cases/Pokedex/SearchPokedexUseCase';
 import { PokedexController } from '@infrastructure/http/controllers/PokedexController';
-import { makePokeApiGateway } from '@main/factories/makePokeApiGateway.factory';
+import { Dependencies } from '@main/dependencies';
 
-const pokeApiGateway = makePokeApiGateway();
-
-export function makePokedexController(): PokedexController {
+export function makePokedexController({
+  pokeApiGateway,
+}: Dependencies): PokedexController {
   return new PokedexController(new SearchPokedexUseCase(pokeApiGateway));
 }

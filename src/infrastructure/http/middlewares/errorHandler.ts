@@ -58,7 +58,15 @@ export const errorHandler = (
     });
   }
 
-  // 5. Erros Desconhecidos ou Críticos de Sistema (500 Internal Server Error)
+  // 5. Outros erros do express.json(), como corpo acima do limite (413)
+  if ('type' in error && 'status' in error && Number(error.status) < 500) {
+    return res.status(Number(error.status)).json({
+      status: 'error',
+      message: 'Corpo da requisição inválido ou grande demais',
+    });
+  }
+
+  // 6. Erros Desconhecidos ou Críticos de Sistema (500 Internal Server Error)
   console.error('💥 [Unhandled System Error]:', error);
 
   return res.status(500).json({

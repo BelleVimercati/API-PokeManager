@@ -2,15 +2,13 @@ import { CapturePokemonUseCase } from '@application/use-cases/Capture/CapturePok
 import { GetTrainerTeamUseCase } from '@application/use-cases/Capture/GetTrainerTeamUseCase';
 import { ReleasePokemonUseCase } from '@application/use-cases/Capture/ReleasePokemonUseCase';
 import { CaptureController } from '@infrastructure/http/controllers/CaptureController';
-import { PrismaPokemonRepository } from '@infrastructure/database/prisma/prismaPokemon.repository';
-import { PrismaTrainerRepository } from '@infrastructure/database/prisma/prismaTrainers.repository';
-import { makePokeApiGateway } from '@main/factories/makePokeApiGateway.factory';
+import { Dependencies } from '@main/dependencies';
 
-const pokemonRepository = new PrismaPokemonRepository();
-const trainerRepository = new PrismaTrainerRepository();
-const pokeApiGateway = makePokeApiGateway();
-
-export function makeCaptureController(): CaptureController {
+export function makeCaptureController({
+  pokemonRepository,
+  trainerRepository,
+  pokeApiGateway,
+}: Dependencies): CaptureController {
   return new CaptureController(
     new CapturePokemonUseCase(
       pokemonRepository,

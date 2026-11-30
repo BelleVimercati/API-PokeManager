@@ -23,6 +23,8 @@
     "dev": "tsx watch src/main/server.ts",
     "build": "tsc && tsc-alias && node -e \"require('fs').cpSync('src/infrastructure/http/docs/openapi.json','dist/src/infrastructure/http/docs/openapi.json')\"",
     "start": "node dist/src/main/server.js",
+    "seed:admin": "tsx src/main/scripts/seed-admin.ts",
+    "seed:admin:prod": "node dist/src/main/scripts/seed-admin.js",
     "lint": "eslint src tests --ext .ts",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",

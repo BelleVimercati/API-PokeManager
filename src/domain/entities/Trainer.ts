@@ -1,8 +1,12 @@
+import { Role } from './Role';
+
 export interface TrainerProps {
   id?: number;
   name: string;
   email: string | null;
   specialty: string | null;
+  passwordHash?: string | null;
+  role?: Role;
 }
 
 export class Trainer {
@@ -26,5 +30,14 @@ export class Trainer {
 
   public get specialty(): string | null {
     return this.props.specialty;
+  }
+
+  // Dado sensível: nunca deve ir para uma resposta HTTP
+  public get passwordHash(): string | null {
+    return this.props.passwordHash ?? null;
+  }
+
+  public get role(): Role {
+    return this.props.role ?? 'TRAINER';
   }
 }

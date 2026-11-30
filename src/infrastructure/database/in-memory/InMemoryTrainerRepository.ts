@@ -1,4 +1,5 @@
 import { Trainer } from '@domain/entities/Trainer';
+import { Role } from '@domain/entities/Role';
 import { IPgTrainerRepository } from '@domain/repositories/IPgTrainerRepository';
 
 export class InMemoryTrainerRepository implements IPgTrainerRepository {
@@ -12,6 +13,8 @@ export class InMemoryTrainerRepository implements IPgTrainerRepository {
       name: trainer.name,
       email: trainer.email,
       specialty: trainer.specialty,
+      passwordHash: trainer.passwordHash,
+      role: trainer.role,
     });
     this.items.push(created);
     return created;
@@ -22,6 +25,20 @@ export class InMemoryTrainerRepository implements IPgTrainerRepository {
     if (index !== -1) {
       this.items[index] = trainer;
     }
+  }
+
+  async updateRole(id: number, role: Role): Promise<void> {
+    const index = this.items.findIndex((item) => item.id === id);
+    if (index === -1) return;
+    const current = this.items[index];
+    this.items[index] = new Trainer({
+      id,
+      name: current.name,
+      email: current.email,
+      specialty: current.specialty,
+      passwordHash: current.passwordHash,
+      role,
+    });
   }
 
   async findById(id: number): Promise<Trainer | null> {
