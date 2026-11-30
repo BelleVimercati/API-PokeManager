@@ -1,4 +1,5 @@
-import 'dotenv/config';
+// Primeiro import: carrega e valida o .env antes de qualquer outro módulo
+import { env } from '@main/config/env';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import express from 'express';
@@ -26,7 +27,6 @@ app.use((_req, _res, next) => {
 });
 app.use(errorHandler);
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3333;
-app.listen(PORT, () => {
-  console.log(`PokéManager API rodando em http://localhost:${PORT}`);
+app.listen(env.PORT, () => {
+  console.log(`PokéManager API rodando em http://localhost:${env.PORT}`);
 });
