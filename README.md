@@ -6,7 +6,7 @@
 
 A **PokéManager API** é uma aplicação backend desenvolvida com Node.js, TypeScript e Express seguindo os princípios de **Clean Architecture**. Treinadores Pokémon se cadastram, consultam a Pokédex e montam o seu time de até 6 Pokémons.
 
-**Entrega 2 (Atual):** persistência relacional com PostgreSQL + Prisma, validação de entrada com Zod, tratamento global de erros e integração com a [PokéAPI](https://pokeapi.co/) oficial.
+**Entrega 3 (Atual):** autenticação JWT com refresh token, autorização por papéis (RBAC) e hardening (Helmet, CORS, rate limit). Detalhes em [doc/Entrega-3.md](doc/Entrega-3.md).
 
 - A **PokéAPI é a fonte dos dados dos Pokémons**: a API não mantém um catálogo local.
 - O **banco guarda apenas** os treinadores e os Pokémons capturados por eles (o time).
@@ -18,15 +18,16 @@ A **PokéManager API** é uma aplicação backend desenvolvida com Node.js, Type
 ```
 src/
 ├── domain/                                # Regras de negócio (não conhece Express, Prisma ou Axios)
-│   ├── entities/          Pokemon.ts, Trainer.ts
-│   ├── gateways/          IPokeApiGateway.ts           # Contrato da PokéAPI
-│   ├── repositories/      IPokemonRepository.ts, IPgTrainerRepository.ts
-│   └── errors/            AppError + NotFound, Conflict, ServiceUnavailable, Unauthorized
+│   ├── entities/          Pokemon.ts, Trainer.ts, Role.ts
+│   ├── gateways/          IPokeApiGateway, IPasswordHasher, ITokenService
+│   ├── repositories/      IPokemon, IPgTrainer e IRefreshToken Repository
+│   └── errors/            AppError + NotFound, Conflict, ServiceUnavailable, Unauthorized, Forbidden
 │
 ├── application/use-cases/                 # Casos de uso
 │   ├── Pokedex/           SearchPokedexUseCase
 │   ├── Capture/           CapturePokemonUseCase, GetTrainerTeamUseCase, ReleasePokemonUseCase
-│   └── Trainer/           Create, List, GetById, Update
+│   ├── Auth/              Register, Login, RefreshSession, Logout
+│   └── Trainer/           List, GetById, Update, ChangeRole
 │
 ├── infrastructure/
 │   ├── providers/         poke-api-axios-gateway.ts    # IPokeApiGateway com Axios
@@ -35,14 +36,15 @@ src/
 │   ├── database/in-memory/InMemoryPokemonRepository, InMemoryTrainerRepository (testes)
 │   └── http/              controllers, routes, schemas (Zod), middlewares, docs (OpenAPI)
 │
-└── main/                  server.ts + factories (injeção de dependências)
+└── main/                  server, app, config (.env), factories e script de seed
 ```
 
 ### Fluxo da captura
 
 ```
-POST /trainers/1/captures { "name": "pikachu" }
-  → Zod valida trainerId e name
+POST /me/team/catch { "name": "pikachu" }
+  → JWT identifica o treinador
+  → Zod valida o name
   → CapturePokemonUseCase
       1. treinador existe?                    (404)
       2. time já tem 6 Pokémons?              (409)
@@ -65,6 +67,7 @@ POST /trainers/1/captures { "name": "pikachu" }
 | **Banco de Dados** | PostgreSQL + Prisma ORM 6 |
 | **Integração externa** | PokéAPI via Axios (timeout de 3s) |
 | **Validação** | Zod 4 |
+| **Segurança** | argon2, jsonwebtoken, Helmet, cors, express-rate-limit |
 | **Documentação** | Swagger UI + OpenAPI 3.0 |
 | **Linting** | ESLint 8.57 + Prettier 3.9 |
 
@@ -76,8 +79,9 @@ Veja o passo a passo completo em [SETUP.md](SETUP.md). Resumo:
 
 ```bash
 # Com Docker (sobe API + PostgreSQL + pgAdmin e aplica as migrations)
-cp .env.example .env
+cp .env.example .env   # defina um JWT_SECRET próprio
 docker-compose up --build
+docker-compose exec api npm run seed:admin:prod   # primeiro ADMIN
 
 # Ou localmente (com um PostgreSQL rodando)
 npm install
@@ -96,16 +100,21 @@ Com `USE_EXTERNAL_API=false` no `.env`, a API usa um mock em memória (pikachu, 
 
 ## 📡 Endpoints da API
 
-| Método | Rota | Descrição | Sucesso |
-|--------|------|-----------|---------|
-| **GET** | `/pokedex/search?name=pikachu` | Consulta direto na PokéAPI e devolve o DTO formatado | `200` |
-| **POST** | `/trainers` | Cadastra um treinador | `201` |
-| **GET** | `/trainers` | Lista os treinadores | `200` |
-| **GET** | `/trainers/:id` | Busca um treinador | `200` |
-| **PUT** | `/trainers/:id` | Atualiza um treinador | `200` |
-| **POST** | `/trainers/:trainerId/captures` | Captura um Pokémon (PokéAPI → banco), até 6 por time | `201` |
-| **GET** | `/trainers/:trainerId/team` | Lista o time atual do treinador | `200` |
-| **DELETE** | `/trainers/:trainerId/team/:pokemonId` | Solta um Pokémon do time (libera a vaga) | `204` |
+| Método | Rota | Descrição | Acesso | Sucesso |
+|--------|------|-----------|--------|---------|
+| **POST** | `/auth/register` | Cadastra um treinador | Público | `201` |
+| **POST** | `/auth/login` | Emite access e refresh token | Público | `200` |
+| **POST** | `/auth/refresh` | Troca o refresh token | Refresh token | `200` |
+| **POST** | `/auth/logout` | Invalida o refresh token | Refresh token | `204` |
+| **GET** | `/me/team` | Lista o próprio time | Token | `200` |
+| **POST** | `/me/team/catch` | Captura um Pokémon (até 6) | Token | `201` |
+| **DELETE** | `/me/team/:captureId` | Solta um Pokémon próprio | Token | `204` |
+| **GET** | `/pokedex/search?name=pikachu` | Consulta a PokéAPI | Público | `200` |
+| **GET** | `/trainers` | Lista os treinadores | Token | `200` |
+| **GET** | `/trainers/:id` | Busca um treinador | Token | `200` |
+| **GET** | `/trainers/:trainerId/team` | Time de um treinador | Token | `200` |
+| **PUT** | `/trainers/:id` | Atualiza o perfil | Dono ou ADMIN | `200` |
+| **PATCH** | `/trainers/:id/role` | Altera o papel | GYM_LEADER ou ADMIN | `200` |
 
 ---
 
@@ -132,18 +141,23 @@ curl "http://localhost:3333/api/v1/pokedex/search?name=pikachu"
 }
 ```
 
-### 2. Cadastrar um treinador
+### 2. Cadastrar e fazer login
 
 ```bash
-curl -X POST http://localhost:3333/api/v1/trainers \
+curl -X POST http://localhost:3333/api/v1/auth/register \
   -H "Content-Type: application/json" \
-  -d '{ "name": "Ash Ketchum", "email": "ash@pokemon.com", "specialty": "Elétrico" }'
+  -d '{ "name": "Ash Ketchum", "email": "ash@pokemon.com", "password": "pikachu123" }'
+
+curl -X POST http://localhost:3333/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "ash@pokemon.com", "password": "pikachu123" }'
 ```
 
 ### 3. Capturar um Pokémon
 
 ```bash
-curl -X POST http://localhost:3333/api/v1/trainers/1/captures \
+curl -X POST http://localhost:3333/api/v1/me/team/catch \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{ "name": "pikachu" }'
 ```
@@ -168,7 +182,7 @@ curl -X POST http://localhost:3333/api/v1/trainers/1/captures \
 ### 4. Ver o time do treinador
 
 ```bash
-curl http://localhost:3333/api/v1/trainers/1/team
+curl http://localhost:3333/api/v1/me/team -H "Authorization: Bearer $TOKEN"
 ```
 
 ---
@@ -197,6 +211,9 @@ Erros de validação (Zod) incluem `details`:
 | Status | Quando |
 |--------|--------|
 | `400 Bad Request` | Falha na validação do Zod ou JSON malformado |
+| `401 Unauthorized` | Token ausente ou inválido, ou credenciais erradas |
+| `403 Forbidden` | Papel sem permissão |
+| `429 Too Many Requests` | Limite de requisições excedido |
 | `404 Not Found` | Treinador ou Pokémon não encontrado, ou rota inexistente |
 | `409 Conflict` | Time cheio (6 Pokémons) ou e-mail de treinador já cadastrado |
 | `503 Service Unavailable` | PokéAPI fora do ar ou fora do tempo limite |
@@ -212,7 +229,8 @@ npm run build      # Compila TypeScript para dist/
 npm run start      # Inicia o servidor compilado
 npm run lint       # Verifica o código com ESLint
 npm run typecheck  # Checa os tipos de src/ e tests/
-npm test           # Roda os testes unitários (Vitest)
+npm test           # Roda os testes (Vitest)
+npm run seed:admin # Cria o primeiro ADMIN
 npm run test:coverage  # Testes + relatório de cobertura (coverage/index.html)
 ```
 
