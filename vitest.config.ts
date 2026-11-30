@@ -14,10 +14,12 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['tests/**/*.spec.ts'],
+    include: ['tests/{unit,integration}/**/*.spec.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/application/**', 'src/domain/**'],
+      // Interfaces não têm código executável
+      exclude: ['src/domain/gateways/**', 'src/domain/repositories/**'],
       reporter: ['text', 'html'],
     },
   },
