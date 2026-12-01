@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck e testes
+    runs-on: ubuntu-latest
+
+    # Banco descartável, usado só pelos testes E2E
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+      E2E_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Testes unitários e de integração
+        run: npm run test:coverage
+      - name: Aplicar migrations
+        run: npx prisma migrate deploy
+      - name: Testes E2E com PostgreSQL
+        run: npm run test:e2e
+      - run: npm run build
+
+  docker:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sem .env de propósito: o projeto precisa subir logo após o clone
+      - name: Subir API e banco
+        run: docker compose up --detach --build --wait api
+
+      - name: Verificar a API no ar
+        run: |
+          curl --fail --silent --show-error http://localhost:3333/health
+          curl --fail --silent --show-error --output /dev/null http://localhost:3333/api/docs/
+          curl --fail --silent --show-error -X POST http://localhost:3333/api/v1/auth/register \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Ash","email":"ash@ci.test","password":"pikachu123"}'
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs

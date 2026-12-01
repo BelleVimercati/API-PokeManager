@@ -1,29 +1,49 @@
-import { Router } from 'express';
-import { makeTrainerController } from '@main/factories/makeTrainerController.factory';
+import { RequestHandler, Router } from 'express';
+import { STAFF_ROLES } from '@domain/entities/Role';
+import { CaptureController } from '@infrastructure/http/controllers/CaptureController';
+import { TrainerController } from '@infrastructure/http/controllers/TrainerController';
+import { authorize } from '@infrastructure/http/middlewares/authorize';
 import { validateRequest } from '@infrastructure/http/middlewares/validate-request';
 import {
-  createTrainerSchema,
-  updateTrainerSchema,
+  changeRoleSchema,
   trainerIdParamsSchema,
+  trainerIdRouteParamsSchema,
+  updateTrainerSchema,
 } from '@infrastructure/http/schemas/trainer-schemas';
 
-const trainerController = makeTrainerController();
+export function trainerRoutes(
+  trainerController: TrainerController,
+  captureController: CaptureController,
+  requireAuth: RequestHandler,
+): Router {
+  const router = Router();
+  router.use(requireAuth);
 
-const router = Router();
+  router.get('/', (req, res) => trainerController.list(req, res));
+  router.get(
+    '/:id',
+    validateRequest({ params: trainerIdParamsSchema }),
+    (req, res) => trainerController.getById(req, res),
+  );
+  router.put(
+    '/:id',
+    validateRequest({
+      params: trainerIdParamsSchema,
+      body: updateTrainerSchema,
+    }),
+    (req, res) => trainerController.update(req, res),
+  );
+  router.patch(
+    '/:id/role',
+    authorize(...STAFF_ROLES),
+    validateRequest({ params: trainerIdParamsSchema, body: changeRoleSchema }),
+    (req, res) => trainerController.changeRole(req, res),
+  );
+  router.get(
+    '/:trainerId/team',
+    validateRequest({ params: trainerIdRouteParamsSchema }),
+    (req, res) => captureController.getTeam(req, res),
+  );
 
-router.get('/', (req, res) => trainerController.list(req, res));
-router.get(
-  '/:id',
-  validateRequest({ params: trainerIdParamsSchema }),
-  (req, res) => trainerController.getById(req, res),
-);
-router.post('/', validateRequest({ body: createTrainerSchema }), (req, res) =>
-  trainerController.create(req, res),
-);
-router.put(
-  '/:id',
-  validateRequest({ params: trainerIdParamsSchema, body: updateTrainerSchema }),
-  (req, res) => trainerController.update(req, res),
-);
-
-export { router as trainerRoutes };
+  return router;
+}

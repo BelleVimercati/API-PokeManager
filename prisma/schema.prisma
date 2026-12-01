@@ -10,24 +10,61 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Cada linha é um Pokémon capturado por um treinador (o time).
+// Os dados vêm da PokéAPI no momento da captura.
 model Pokemon {
-  id             String  @id @default(uuid()) @db.Uuid
-  name           String  @db.VarChar(100)
-  type           String  @db.VarChar(50)
-  level          Int     @default(1)
-  spriteUrl      String? @map("sprite_url") @db.VarChar(255)
-  baseExperience Int?    @map("base_experience")
-  height         Int?
-  weight         Int?
+  id             String   @id @default(uuid()) @db.Uuid
+  pokedexId      Int      @map("pokedex_id")
+  name           String   @db.VarChar(100)
+  types          String[]
+  spriteUrl      String?  @map("sprite_url") @db.VarChar(255)
+  level          Int      @default(1)
+  hp             Int
+  attack         Int
+  defense        Int
+  specialAttack  Int      @map("special_attack")
+  specialDefense Int      @map("special_defense")
+  speed          Int
+  capturedAt     DateTime @default(now()) @map("captured_at")
 
+  trainerId Int     @map("trainer_id")
+  trainer   Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId])
   @@map("pokemons")
 }
 
+enum Role {
+  TRAINER
+  GYM_LEADER
+  ADMIN
+}
+
 model Trainer {
-  id        Int     @id @default(autoincrement())
-  name      String  @map("nome") @db.VarChar(100)
-  email     String? @unique @db.VarChar(150)
-  specialty String? @map("especialidade") @db.VarChar(100)
+  id            Int            @id @default(autoincrement())
+  name          String         @map("nome") @db.VarChar(100)
+  email         String?        @unique @db.VarChar(150)
+  specialty     String?        @map("especialidade") @db.VarChar(100)
+  // Nulo só em treinadores criados antes da autenticação: eles não fazem login
+  passwordHash  String?        @map("password_hash") @db.VarChar(255)
+  role          Role           @default(TRAINER)
+  pokemons      Pokemon[]
+  refreshTokens RefreshToken[]
 
   @@map("trainers")
+}
+
+// Guarda só o hash do refresh token: vazar o banco não vaza sessões
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  trainerId Int     @map("trainer_id")
+  trainer   Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId])
+  @@map("refresh_tokens")
 }

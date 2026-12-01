@@ -1,27 +1,21 @@
-import 'dotenv/config';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import express from 'express';
-import swaggerUi from 'swagger-ui-express';
-import { pokemonRoutes } from '@infrastructure/http/routes/pokemons.routes';
-import { trainerRoutes } from '@infrastructure/http/routes/trainers.routes';
-import { errorHandler } from '@infrastructure/http/middlewares/errorHandler';
+// Primeiro import: carrega e valida o .env antes de qualquer outro módulo
+import { env } from '@main/config/env';
+import { prisma } from '@infrastructure/database/prisma/client';
+import { createApp } from '@main/app';
+import { makeProductionDependencies } from '@main/dependencies';
 
-const openapiPath = path.join(
-  __dirname,
-  '../infrastructure/http/docs/openapi.json',
-);
-const openapiDocument = JSON.parse(readFileSync(openapiPath, 'utf-8'));
+const app = createApp(makeProductionDependencies(env));
 
-const app = express();
-
-app.use(express.json());
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument));
-app.use('/api/v1/pokemons', pokemonRoutes);
-app.use('/api/v1/trainers', trainerRoutes);
-app.use(errorHandler);
-
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3333;
-app.listen(PORT, () => {
-  console.log(`PokéManager API rodando em http://localhost:${PORT}`);
+const server = app.listen(env.PORT, () => {
+  console.log(`PokéManager API rodando em http://localhost:${env.PORT}`);
 });
+
+// A cada deploy a plataforma envia SIGTERM: termina as requisições em
+// andamento e fecha a conexão com o banco antes de sair
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    server.close(() => {
+      void prisma.$disconnect().finally(() => process.exit(0));
+    });
+  });
+}

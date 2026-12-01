@@ -1,31 +1,47 @@
 {
   "devDependencies": {
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.5.0",
-    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
     "@typescript-eslint/eslint-plugin": "^8.70.0",
     "@typescript-eslint/parser": "^8.70.0",
+    "@vitest/coverage-v8": "^3.2.4",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
     "prettier": "^3.9.6",
+    "supertest": "^7.3.2",
     "tsc-alias": "^1.9.7",
     "tsx": "^4.23.13",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   },
   "scripts": {
     "dev": "tsx watch src/main/server.ts",
     "build": "tsc && tsc-alias && node -e \"require('fs').cpSync('src/infrastructure/http/docs/openapi.json','dist/src/infrastructure/http/docs/openapi.json')\"",
     "start": "node dist/src/main/server.js",
-    "lint": "eslint src --ext .ts"
+    "seed:admin": "tsx src/main/scripts/seed-admin.ts",
+    "seed:admin:prod": "node dist/src/main/scripts/seed-admin.js",
+    "lint": "eslint src tests --ext .ts",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "argon2": "^0.45.2",
     "axios": "^1.20.0",
+    "cors": "^2.8.6",
     "dotenv": "^18.0.7",
     "express": "^5.2.1",
-    "pg": "^8.23.1",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
     "prisma": "^6.19.3",
     "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.6"

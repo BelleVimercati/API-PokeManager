@@ -17,7 +17,17 @@ npm install
 cp .env.example .env
 ```
 
-### 3. Rodar em desenvolvimento
+Ajuste o `DATABASE_URL` se o seu PostgreSQL não usar os valores do exemplo.
+
+Defina um `JWT_SECRET` próprio, com no mínimo 32 caracteres (o comando para gerar está no `.env.example`). O servidor não inicia se alguma variável for inválida. Para criar o primeiro administrador, preencha `ADMIN_EMAIL` e `ADMIN_PASSWORD` e rode `npm run seed:admin` depois das migrations.
+
+### 3. Criar as tabelas e gerar o Prisma Client
+```bash
+npx prisma migrate deploy
+npx prisma generate
+```
+
+### 4. Rodar em desenvolvimento
 ```bash
 npm run dev
 ```

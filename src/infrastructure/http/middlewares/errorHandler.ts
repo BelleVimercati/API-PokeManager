@@ -46,7 +46,27 @@ export const errorHandler = (
     });
   }
 
-  // 4. Erros Desconhecidos ou Críticos de Sistema (500 Internal Server Error)
+  // 4. JSON malformado no corpo (lançado pelo express.json())
+  if (
+    error instanceof SyntaxError &&
+    'type' in error &&
+    error.type === 'entity.parse.failed'
+  ) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'JSON malformado no corpo da requisição',
+    });
+  }
+
+  // 5. Outros erros do express.json(), como corpo acima do limite (413)
+  if ('type' in error && 'status' in error && Number(error.status) < 500) {
+    return res.status(Number(error.status)).json({
+      status: 'error',
+      message: 'Corpo da requisição inválido ou grande demais',
+    });
+  }
+
+  // 6. Erros Desconhecidos ou Críticos de Sistema (500 Internal Server Error)
   console.error('💥 [Unhandled System Error]:', error);
 
   return res.status(500).json({

@@ -1,17 +1,18 @@
 import { ListTrainersUseCase } from '@application/use-cases/Trainer/ListTrainersUseCase';
 import { GetTrainerByIdUseCase } from '@application/use-cases/Trainer/GetTrainerByIdUseCase';
-import { CreateTrainerUseCase } from '@application/use-cases/Trainer/CreateTrainerUseCase';
 import { UpdateTrainerUseCase } from '@application/use-cases/Trainer/UpdateTrainerUseCase';
+import { ChangeTrainerRoleUseCase } from '@application/use-cases/Trainer/ChangeTrainerRoleUseCase';
 import { TrainerController } from '@infrastructure/http/controllers/TrainerController';
-import { PrismaTrainerRepository } from '@infrastructure/database/prisma/prismaTrainers.repository';
+import { Dependencies } from '@main/dependencies';
 
-const repository = new PrismaTrainerRepository();
-
-export function makeTrainerController(): TrainerController {
+export function makeTrainerController({
+  trainerRepository,
+  refreshTokenRepository,
+}: Dependencies): TrainerController {
   return new TrainerController(
-    new ListTrainersUseCase(repository),
-    new GetTrainerByIdUseCase(repository),
-    new CreateTrainerUseCase(repository),
-    new UpdateTrainerUseCase(repository),
+    new ListTrainersUseCase(trainerRepository),
+    new GetTrainerByIdUseCase(trainerRepository),
+    new UpdateTrainerUseCase(trainerRepository),
+    new ChangeTrainerRoleUseCase(trainerRepository, refreshTokenRepository),
   );
 }
